@@ -1,0 +1,7 @@
+#pragma once
+
+namespace dl::build {
+inline constexpr char version[] = "@PROJECT_VERSION@";
+inline constexpr char productId[] = "droidlens";
+inline constexpr char updateFeedUrl[] = "@DROIDLENS_UPDATE_FEED_URL@";
+} // namespace dl::build
