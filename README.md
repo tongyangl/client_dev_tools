@@ -29,4 +29,8 @@ ctest --test-dir build --output-on-failure
 
 # 4. 打包独立自包含 arm64 DMG
 ./scripts/package_dmg.sh
+
+# 5. 本机打包验完后一键打 git tag 并发布 GitHub Release（需先 `gh auth login`）
+./scripts/release_tag.sh --dry-run   # 预演编译、单测、打包与清单生成
+./scripts/release_tag.sh             # 正式打 v<VERSION> tag 并上传 DMG + latest.json
 ```
