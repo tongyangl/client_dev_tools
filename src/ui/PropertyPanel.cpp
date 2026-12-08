@@ -5,6 +5,7 @@
 
 #include <QApplication>
 #include <QClipboard>
+#include <QFrame>
 #include <QHBoxLayout>
 #include <QHeaderView>
 #include <QLabel>
@@ -38,17 +39,18 @@ QIcon makeColorSwatchIcon(const QString& hexStr) {
 } // namespace
 
 PropertyPanel::PropertyPanel(QWidget* parent) : QWidget(parent) {
-    setMinimumWidth(230);
+    setObjectName(QStringLiteral("PropertyPane"));
+    setMinimumWidth(240);
     setMaximumWidth(400);
 
     auto* root = new QVBoxLayout(this);
     root->setContentsMargins(0, 0, 0, 0);
     root->setSpacing(0);
 
-    // 34px panel header
+    // 36px panel header
     auto* header = new QWidget(this);
     header->setObjectName(QStringLiteral("PanelHeader"));
-    header->setFixedHeight(34);
+    header->setFixedHeight(36);
     auto* hl = new QHBoxLayout(header);
     hl->setContentsMargins(10, 0, 6, 0);
     hl->setSpacing(6);
@@ -59,15 +61,14 @@ PropertyPanel::PropertyPanel(QWidget* parent) : QWidget(parent) {
     tf.setWeight(QFont::DemiBold);
     title->setFont(tf);
     hl->addWidget(title);
+    hl->addStretch(1);
 
     m_engineBadge = new QLabel(header);
-    m_engineBadge->setProperty("muted", true);
-    m_engineBadge->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
-    m_engineBadge->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
-    QFont bf = m_engineBadge->font();
-    bf.setPixelSize(11);
-    m_engineBadge->setFont(bf);
-    hl->addWidget(m_engineBadge, 1);
+    m_engineBadge->setVisible(false);
+    m_engineBadge->setStyleSheet(QStringLiteral(
+        "background: rgba(48,209,88,0.16); color: #248A3D; "
+        "border-radius: 9px; padding: 2px 8px; font-size: 10px; font-weight: 600;"));
+    hl->addWidget(m_engineBadge);
 
     auto* hideBtn = new QPushButton(header);
     hideBtn->setProperty("role", QStringLiteral("iconToggle"));
@@ -94,21 +95,27 @@ PropertyPanel::PropertyPanel(QWidget* parent) : QWidget(parent) {
 
     auto* body = new QWidget(scroll);
     auto* bl = new QVBoxLayout(body);
-    bl->setContentsMargins(10, 8, 10, 10);
+    bl->setContentsMargins(10, 10, 10, 10);
     bl->setSpacing(8);
 
-    // Selected summary row
+    // Selected node summary card
+    auto* sumCard = new QFrame(body);
+    sumCard->setProperty("card", true);
+    auto* scl = new QVBoxLayout(sumCard);
+    scl->setContentsMargins(10, 9, 10, 9);
+    scl->setSpacing(8);
+
     auto* sumRow = new QHBoxLayout();
     auto* sumText = new QVBoxLayout();
-    sumText->setSpacing(1);
-    m_summaryClass = new QLabel(QStringLiteral("未选中控件"), body);
+    sumText->setSpacing(2);
+    m_summaryClass = new QLabel(QStringLiteral("未选中控件"), sumCard);
     QFont scf = m_summaryClass->font();
     scf.setPixelSize(13);
     scf.setWeight(QFont::DemiBold);
     m_summaryClass->setFont(scf);
     m_summaryClass->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
 
-    m_summaryId = new QLabel(QStringLiteral("点击画布或 View 树节点查看属性"), body);
+    m_summaryId = new QLabel(QStringLiteral("点击画布或 View 树节点查看属性"), sumCard);
     m_summaryId->setProperty("muted", true);
     m_summaryId->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
     QFont sidf = m_summaryId->font();
@@ -119,7 +126,7 @@ PropertyPanel::PropertyPanel(QWidget* parent) : QWidget(parent) {
     sumText->addWidget(m_summaryId);
     sumRow->addLayout(sumText, 1);
 
-    m_copyIdBtn = new QPushButton(QStringLiteral("复制 ID"), body);
+    m_copyIdBtn = new QPushButton(QStringLiteral("复制 ID"), sumCard);
     m_copyIdBtn->setProperty("role", QStringLiteral("accentSoft"));
     m_copyIdBtn->setEnabled(false);
     connect(m_copyIdBtn, &QPushButton::clicked, this, [this]() {
@@ -131,13 +138,13 @@ PropertyPanel::PropertyPanel(QWidget* parent) : QWidget(parent) {
         }
     });
     sumRow->addWidget(m_copyIdBtn);
-    bl->addLayout(sumRow);
+    scl->addLayout(sumRow);
 
     // Platform locator copy buttons (2)
     auto* locRow = new QHBoxLayout();
     locRow->setSpacing(6);
-    m_locatorBtn1 = new QPushButton(QStringLiteral("UiAutomator"), body);
-    m_locatorBtn2 = new QPushButton(QStringLiteral("Espresso"), body);
+    m_locatorBtn1 = new QPushButton(QStringLiteral("UiAutomator"), sumCard);
+    m_locatorBtn2 = new QPushButton(QStringLiteral("Espresso"), sumCard);
     m_locatorBtn1->setEnabled(false);
     m_locatorBtn2->setEnabled(false);
     connect(m_locatorBtn1, &QPushButton::clicked, this, [this]() {
@@ -168,7 +175,8 @@ PropertyPanel::PropertyPanel(QWidget* parent) : QWidget(parent) {
     });
     locRow->addWidget(m_locatorBtn1, 1);
     locRow->addWidget(m_locatorBtn2, 1);
-    bl->addLayout(locRow);
+    scl->addLayout(locRow);
+    bl->addWidget(sumCard);
 
     // BoxModelWidget (3x3 magnifier + box model)
     m_boxModel = new BoxModelWidget(body);
@@ -219,7 +227,9 @@ void PropertyPanel::setDevice(const DeviceInfo& device) {
 void PropertyPanel::setArena(std::shared_ptr<ViewTreeArena> arena) {
     m_arena = std::move(arena);
     m_selectedNodeId = kInvalidNode;
-    m_engineBadge->setText(m_arena ? m_arena->sourceEngine() : QString());
+    const QString eng = m_arena ? m_arena->sourceEngine() : QString();
+    m_engineBadge->setText(eng);
+    m_engineBadge->setVisible(!eng.isEmpty());
     m_table->setRowCount(0);
     m_boxModel->setNode(nullptr, m_device.densityScale(), m_device.capabilities().densityUnit);
     m_runtimeEdit->clear();

@@ -2,6 +2,8 @@
 
 #include "core/AppConfig.h"
 #include "ui/ActionFeedback.h"
+#include "ui/IconFactory.h"
+#include "ui/ThemeManager.h"
 
 #include <QCheckBox>
 #include <QComboBox>
@@ -12,50 +14,75 @@
 #include <QLineEdit>
 #include <QPlainTextEdit>
 #include <QPushButton>
-#include <QTabWidget>
+#include <QStackedWidget>
 #include <QVBoxLayout>
 
 namespace dl {
 
 QuickToolsDrawer::QuickToolsDrawer(QWidget* parent) : QWidget(parent) {
-    setMinimumHeight(28);
+    setMinimumHeight(kCollapsedHeight);
 
     auto* root = new QVBoxLayout(this);
     root->setContentsMargins(0, 0, 0, 0);
     root->setSpacing(0);
 
-    // Header strip
+    // Single unified full-width 34px tab strip (collapse chevron + 5 tabs on one clean row!)
     auto* strip = new QWidget(this);
-    strip->setObjectName(QStringLiteral("PanelHeader"));
-    strip->setFixedHeight(28);
+    strip->setObjectName(QStringLiteral("DrawerTabStrip"));
+    strip->setFixedHeight(kCollapsedHeight);
     auto* sl = new QHBoxLayout(strip);
-    sl->setContentsMargins(8, 0, 8, 0);
+    sl->setContentsMargins(8, 0, 10, 0);
+    sl->setSpacing(2);
 
-    m_collapseBtn = new QPushButton(QStringLiteral("▸ 底部调试抽屉"), strip);
-    m_collapseBtn->setProperty("role", QStringLiteral("sidebarTool"));
+    m_collapseBtn = new QPushButton(QStringLiteral("▸"), strip);
+    m_collapseBtn->setProperty("role", QStringLiteral("iconToggle"));
+    m_collapseBtn->setFixedSize(26, 26);
+    m_collapseBtn->setStyleSheet(QStringLiteral("font-size: 14px; padding: 0px;"));
+    m_collapseBtn->setToolTip(QStringLiteral("展开/收起底部调试抽屉"));
     connect(m_collapseBtn, &QPushButton::clicked, this, [this]() {
         setDrawerOpen(!m_open);
     });
     sl->addWidget(m_collapseBtn);
+
+    const char* tabLabels[5] = {"Logcat", "页面栈", "系统开关", "Schema 跳转", "运行日志"};
+    for (int i = 0; i < 5; ++i) {
+        auto* btn = new QPushButton(QString::fromUtf8(tabLabels[i]), strip);
+        btn->setProperty("role", QStringLiteral("drawerTab"));
+        btn->setCheckable(true);
+        btn->setCursor(Qt::PointingHandCursor);
+        btn->setFixedHeight(kCollapsedHeight - 2);
+        connect(btn, &QPushButton::clicked, this, [this, i]() {
+            if (!m_open) {
+                selectTabInternal(i);
+                setDrawerOpen(true);
+            } else if (m_currentTab == i) {
+                setDrawerOpen(false);
+            } else {
+                selectTabInternal(i);
+                emit drawerOpenChanged(m_open, m_currentTab);
+            }
+        });
+        m_tabButtons.push_back(btn);
+        sl->addWidget(btn);
+    }
     sl->addStretch(1);
     root->addWidget(strip);
 
-    m_tabs = new QTabWidget(this);
-    m_tabs->setDocumentMode(true);
-    m_tabs->setVisible(false);
+    m_stack = new QStackedWidget(this);
+    m_stack->setVisible(false);
 
     // Tab 0: Logcat / HiLog / Syslog
-    m_logcatPanel = new LogcatPanel(m_tabs);
-    m_tabs->addTab(m_logcatPanel, QStringLiteral("Logcat"));
+    m_logcatPanel = new LogcatPanel(m_stack);
+    m_stack->addWidget(m_logcatPanel);
 
     // Tab 1: Page Stack
-    m_pageStackPanel = new PageStackPanel(m_tabs);
-    m_tabs->addTab(m_pageStackPanel, QStringLiteral("页面栈"));
+    m_pageStackPanel = new PageStackPanel(m_stack);
+    m_stack->addWidget(m_pageStackPanel);
 
     // Tab 2: System debug switches
-    auto* switchTab = new QWidget(m_tabs);
+    auto* switchTab = new QWidget(m_stack);
     auto* swLayout = new QFormLayout(switchTab);
-    swLayout->setContentsMargins(14, 12, 14, 12);
+    swLayout->setContentsMargins(16, 12, 16, 12);
     swLayout->setSpacing(10);
 
     m_layoutBoundsCheck = new QCheckBox(QStringLiteral("显示布局边界"), switchTab);
@@ -98,12 +125,12 @@ QuickToolsDrawer::QuickToolsDrawer(QWidget* parent) : QWidget(parent) {
     swLayout->addRow(QStringLiteral("动画倍速"), m_animScaleCombo);
     swLayout->addRow(QStringLiteral("iOS 反控"), m_iosSegDragCheck);
     swLayout->addRow(QStringLiteral("ADB 维护"), m_restartAdbBtn);
-    m_tabs->addTab(switchTab, QStringLiteral("系统开关"));
+    m_stack->addWidget(switchTab);
 
     // Tab 3: Schema DeepLink
-    auto* schemaTab = new QWidget(m_tabs);
+    auto* schemaTab = new QWidget(m_stack);
     auto* schLayout = new QVBoxLayout(schemaTab);
-    schLayout->setContentsMargins(14, 14, 14, 14);
+    schLayout->setContentsMargins(16, 14, 16, 14);
     schLayout->setSpacing(8);
     auto* schRow = new QHBoxLayout();
     m_schemaEdit = new QLineEdit(schemaTab);
@@ -121,29 +148,50 @@ QuickToolsDrawer::QuickToolsDrawer(QWidget* parent) : QWidget(parent) {
     schRow->addWidget(m_schemaGoBtn);
     schLayout->addLayout(schRow);
     schLayout->addStretch(1);
-    m_tabs->addTab(schemaTab, QStringLiteral("Schema 跳转"));
+    m_stack->addWidget(schemaTab);
 
     // Tab 4: Run Log (capped at 400 lines)
-    m_runLogEdit = new QPlainTextEdit(m_tabs);
+    m_runLogEdit = new QPlainTextEdit(m_stack);
     m_runLogEdit->setReadOnly(true);
     m_runLogEdit->setMaximumBlockCount(kMaxRunLogLines);
     QFont mono(QStringLiteral("Menlo"));
     mono.setStyleHint(QFont::Monospace);
     mono.setPixelSize(11);
     m_runLogEdit->setFont(mono);
-    m_tabs->addTab(m_runLogEdit, QStringLiteral("运行日志"));
+    m_stack->addWidget(m_runLogEdit);
 
-    connect(m_tabs, &QTabWidget::currentChanged, this, [this](int idx) {
-        emit drawerOpenChanged(m_open, idx);
+    root->addWidget(m_stack, 1);
+
+    selectTabInternal(0);
+    connect(&ThemeManager::instance(), &ThemeManager::themeChanged, this, [this]() {
+        refreshTabIcons();
     });
+    refreshTabIcons();
+}
 
-    root->addWidget(m_tabs, 1);
+void QuickToolsDrawer::refreshTabIcons() {
+    const auto& c = ThemeManager::instance().colors();
+    const IconId icons[5] = {IconId::Terminal, IconId::Layers, IconId::Sliders, IconId::Link, IconId::Settings};
+    for (int i = 0; i < m_tabButtons.size() && i < 5; ++i) {
+        m_tabButtons[i]->setIcon(IconFactory::makeToggle(icons[i], c.textSecondary, c.accent, 13));
+    }
+}
+
+void QuickToolsDrawer::selectTabInternal(int idx) {
+    if (idx < 0 || idx >= m_tabButtons.size()) return;
+    m_currentTab = idx;
+    m_stack->setCurrentIndex(idx);
+    for (int i = 0; i < m_tabButtons.size(); ++i) {
+        m_tabButtons[i]->setChecked(m_open && i == idx);
+    }
 }
 
 void QuickToolsDrawer::setDevice(const DeviceInfo& device) {
     m_device = device;
     const auto cap = device.capabilities();
-    m_tabs->setTabText(0, cap.logToolName);
+    if (!m_tabButtons.isEmpty()) {
+        m_tabButtons[0]->setText(cap.logToolName);
+    }
     m_logcatPanel->setDevice(device);
     m_pageStackPanel->setDevice(device);
 
@@ -155,25 +203,23 @@ void QuickToolsDrawer::setDevice(const DeviceInfo& device) {
 }
 
 void QuickToolsDrawer::openTab(int tabIndex) {
-    if (tabIndex >= 0 && tabIndex < m_tabs->count()) {
-        if (m_open && m_tabs->currentIndex() == tabIndex) {
-            setDrawerOpen(false);
-            return;
-        }
-        m_tabs->setCurrentIndex(tabIndex);
-        setDrawerOpen(true);
+    if (tabIndex < 0 || tabIndex >= m_tabButtons.size()) return;
+    if (m_open && m_currentTab == tabIndex) {
+        setDrawerOpen(false);
+        return;
     }
+    selectTabInternal(tabIndex);
+    setDrawerOpen(true);
 }
 
 void QuickToolsDrawer::setDrawerOpen(bool open) {
     m_open = open;
-    m_tabs->setVisible(open);
-    m_collapseBtn->setText(open ? QStringLiteral("▾ 底部调试抽屉") : QStringLiteral("▸ 底部调试抽屉"));
-    emit drawerOpenChanged(m_open, m_tabs->currentIndex());
-}
-
-int QuickToolsDrawer::currentTabIndex() const {
-    return m_tabs->currentIndex();
+    m_stack->setVisible(open);
+    m_collapseBtn->setText(open ? QStringLiteral("▾") : QStringLiteral("▸"));
+    for (int i = 0; i < m_tabButtons.size(); ++i) {
+        m_tabButtons[i]->setChecked(m_open && i == m_currentTab);
+    }
+    emit drawerOpenChanged(m_open, m_currentTab);
 }
 
 void QuickToolsDrawer::appendRunLog(const QString& line) {

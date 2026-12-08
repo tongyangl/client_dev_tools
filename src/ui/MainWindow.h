@@ -150,6 +150,7 @@ private:
     QPushButton* m_clipAutoSyncBtn = nullptr;
     QWidget* m_minimalDock = nullptr;
     QVector<QPushButton*> m_actionBtns;
+    QVector<QPushButton*> m_dockActionBtns;
 
     // Telemetry
     QTimer* m_statsTimer = nullptr;

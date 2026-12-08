@@ -561,16 +561,63 @@ void ScreenCanvasWidget::drawInspectTooltip(QPainter& p, const QPointF& cursorPo
 void ScreenCanvasWidget::paintEvent(QPaintEvent*) {
     QPainter p(this);
     const auto& c = ThemeManager::instance().colors();
+    const bool dark = ThemeManager::instance().isDark();
     p.fillRect(rect(), c.canvasBg);
+
+    // Subtle architectural dot-grid studio backdrop
+    QColor dotCol = dark ? QColor(255, 255, 255, 22) : QColor(0, 0, 0, 22);
+    p.setPen(Qt::NoPen);
+    p.setBrush(dotCol);
+    constexpr int step = 18;
+    for (int y = step / 2; y < height(); y += step) {
+        for (int x = step / 2; x < width(); x += step) {
+            p.drawRect(x, y, 1, 1);
+        }
+    }
 
     const QRectF disp = m_mapper.displayRect();
     if (m_frame.isNull() || disp.isEmpty()) {
+        p.setRenderHint(QPainter::Antialiasing, true);
+        const qreal cw = std::min<qreal>(300.0, width() - 40.0);
+        const qreal ch = 152.0;
+        const QRectF card((width() - cw) * 0.5, (height() - ch) * 0.5, cw, ch);
+
+        p.setPen(QPen(c.hairline, 1.0));
+        p.setBrush(c.surfaceBg);
+        p.drawRoundedRect(card, 14, 14);
+
+        // Minimal phone vector outline
+        const QRectF phone(card.center().x() - 16, card.top() + 24, 32, 54);
+        p.setPen(QPen(c.accent, 1.8));
+        p.setBrush(c.accentSoft);
+        p.drawRoundedRect(phone, 6, 6);
+        p.drawLine(QPointF(phone.center().x() - 5, phone.bottom() - 6),
+                   QPointF(phone.center().x() + 5, phone.bottom() - 6));
+
+        QFont tf = font();
+        tf.setPixelSize(13);
+        tf.setWeight(QFont::DemiBold);
+        p.setFont(tf);
+        p.setPen(c.textPrimary);
+        p.drawText(QRectF(card.left() + 16, phone.bottom() + 14, card.width() - 32, 22),
+                   Qt::AlignCenter, m_placeholder);
+
+        QFont sf = font();
+        sf.setPixelSize(11);
+        p.setFont(sf);
         p.setPen(c.textSecondary);
-        QFont f = font();
-        f.setPixelSize(13);
-        p.setFont(f);
-        p.drawText(rect(), Qt::AlignCenter, m_placeholder);
+        p.drawText(QRectF(card.left() + 16, phone.bottom() + 36, card.width() - 32, 20),
+                   Qt::AlignCenter, QStringLiteral("支持 Android · HarmonyOS NEXT · iOS"));
         return;
+    }
+
+    // Soft studio drop shadow behind mirrored device screen
+    p.setRenderHint(QPainter::Antialiasing, true);
+    for (int i = 4; i >= 1; --i) {
+        QColor shadow(0, 0, 0, dark ? (14 * (5 - i)) : (7 * (5 - i)));
+        p.setPen(Qt::NoPen);
+        p.setBrush(shadow);
+        p.drawRoundedRect(disp.adjusted(-i * 1.5, -i + 2, i * 1.5, i * 2 + 2), 10, 10);
     }
 
     p.setRenderHint(QPainter::SmoothPixmapTransform, true);

@@ -4,6 +4,7 @@
 #include "ui/ThemeManager.h"
 
 #include <QComboBox>
+#include <QFrame>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QPainter>
@@ -18,7 +19,7 @@ DeviceCardButton::DeviceCardButton(const DeviceInfo& info, QWidget* parent)
       m_info(info) {
     setCheckable(true);
     setCursor(Qt::PointingHandCursor);
-    setFixedHeight(48);
+    setFixedHeight(52);
     setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
 }
 
@@ -49,18 +50,17 @@ void DeviceCardButton::paintEvent(QPaintEvent*) {
     if (isChecked()) {
         p.setPen(Qt::NoPen);
         p.setBrush(c.accent);
-        p.drawRoundedRect(r, 8, 8);
+        p.drawRoundedRect(r, 10, 10);
     } else if (m_hovered) {
         p.setPen(QPen(c.hairline, 1));
         p.setBrush(c.hoverBg);
-        p.drawRoundedRect(r, 8, 8);
+        p.drawRoundedRect(r, 10, 10);
     } else {
         p.setPen(QPen(c.hairline, 1));
         p.setBrush(c.surfaceBg);
-        p.drawRoundedRect(r, 8, 8);
+        p.drawRoundedRect(r, 10, 10);
     }
 
-    // Status dot color
     QColor dotColor = c.success;
     if (!m_info.isOnline()) {
         dotColor = (m_info.state == QStringLiteral("unauthorized") || m_info.state == QStringLiteral("unpaired"))
@@ -72,23 +72,25 @@ void DeviceCardButton::paintEvent(QPaintEvent*) {
         dotColor = m_info.isSimulator ? QColor(QStringLiteral("#BF5AF2")) : QColor(QStringLiteral("#64D2FF"));
     }
 
-    p.setPen(Qt::NoPen);
-    p.setBrush(isChecked() ? Qt::white : dotColor);
-    p.drawEllipse(QPointF(14, 17), 4, 4);
+    // Left subtle phone icon glyph
+    const QColor iconCol = isChecked() ? QColor(255, 255, 255, 225) : c.textSecondary;
+    p.setPen(QPen(iconCol, 1.4));
+    p.setBrush(Qt::NoBrush);
+    p.drawRoundedRect(QRectF(11, 16, 11, 20), 2.5, 2.5);
+    p.drawLine(QPointF(15, 33), QPointF(18, 33));
 
     QFont titleFont = font();
     titleFont.setPixelSize(12);
     titleFont.setWeight(QFont::DemiBold);
     p.setFont(titleFont);
     p.setPen(isChecked() ? Qt::white : c.textPrimary);
-    const QString name = QFontMetrics(titleFont).elidedText(m_info.displayName(), Qt::ElideRight, width() - 32);
-    p.drawText(QRectF(24, 6, width() - 30, 20), Qt::AlignVCenter | Qt::AlignLeft, name);
+    const QString name = QFontMetrics(titleFont).elidedText(m_info.displayName(), Qt::ElideRight, width() - 50);
+    p.drawText(QRectF(30, 8, width() - 48, 19), Qt::AlignVCenter | Qt::AlignLeft, name);
 
     QFont subFont = font();
     subFont.setPixelSize(10);
     p.setFont(subFont);
-    QColor subColor = isChecked() ? QColor(255, 255, 255, 210) : c.textSecondary;
-    p.setPen(subColor);
+    p.setPen(isChecked() ? QColor(255, 255, 255, 210) : c.textSecondary);
     QString sub = m_info.platformBadge();
     if (!m_info.androidVersion.isEmpty()) {
         sub += QStringLiteral(" ") + m_info.androidVersion;
@@ -96,17 +98,22 @@ void DeviceCardButton::paintEvent(QPaintEvent*) {
     if (!m_info.isOnline()) {
         sub += QStringLiteral(" · ") + m_info.state;
     }
-    const QString elidedSub = QFontMetrics(subFont).elidedText(sub, Qt::ElideRight, width() - 32);
-    p.drawText(QRectF(24, 25, width() - 30, 17), Qt::AlignVCenter | Qt::AlignLeft, elidedSub);
+    const QString elidedSub = QFontMetrics(subFont).elidedText(sub, Qt::ElideRight, width() - 50);
+    p.drawText(QRectF(30, 27, width() - 48, 16), Qt::AlignVCenter | Qt::AlignLeft, elidedSub);
+
+    // Status dot on right
+    p.setPen(Qt::NoPen);
+    p.setBrush(isChecked() ? QColor(QStringLiteral("#5CFF8D")) : dotColor);
+    p.drawEllipse(QPointF(width() - 14, height() * 0.5), 4.0, 4.0);
 }
 
 DeviceSidebar::DeviceSidebar(QWidget* parent) : QWidget(parent) {
     setObjectName(QStringLiteral("DeviceSidebar"));
-    setMinimumWidth(148);
+    setMinimumWidth(164);
     setMaximumWidth(260);
 
     auto* root = new QVBoxLayout(this);
-    root->setContentsMargins(10, 10, 10, 10);
+    root->setContentsMargins(10, 12, 10, 10);
     root->setSpacing(8);
 
     auto* devTitle = new QLabel(QStringLiteral("设备"), this);
@@ -121,22 +128,25 @@ DeviceSidebar::DeviceSidebar(QWidget* parent) : QWidget(parent) {
     m_cardsScroll->setWidgetResizable(true);
     m_cardsScroll->setFrameShape(QFrame::NoFrame);
     m_cardsScroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
-    m_cardsScroll->setMaximumHeight(4 * 54 + 6);
+    m_cardsScroll->setMaximumHeight(4 * 58 + 6);
 
     m_cardsContainer = new QWidget(m_cardsScroll);
     m_cardsLayout = new QVBoxLayout(m_cardsContainer);
     m_cardsLayout->setContentsMargins(0, 0, 0, 0);
     m_cardsLayout->setSpacing(6);
 
-    m_emptyLabel = new QLabel(QStringLiteral("等待设备接入…"), m_cardsContainer);
+    m_emptyLabel = new QLabel(QStringLiteral("等待设备接入…\nUSB / 模拟器自动发现"), m_cardsContainer);
     m_emptyLabel->setProperty("muted", true);
     m_emptyLabel->setAlignment(Qt::AlignCenter);
-    m_emptyLabel->setFixedHeight(44);
+    m_emptyLabel->setFixedHeight(58);
+    m_emptyLabel->setStyleSheet(QStringLiteral(
+        "border: 1px dashed rgba(128,128,140,0.35); border-radius: 10px; font-size: 11px; padding: 6px;"));
     m_cardsLayout->addWidget(m_emptyLabel);
     m_cardsLayout->addStretch(1);
     m_cardsScroll->setWidget(m_cardsContainer);
     root->addWidget(m_cardsScroll);
 
+    root->addSpacing(4);
     auto* toolTitle = new QLabel(QStringLiteral("调试工具"), this);
     toolTitle->setProperty("muted", true);
     toolTitle->setFont(secFont);
@@ -159,8 +169,8 @@ DeviceSidebar::DeviceSidebar(QWidget* parent) : QWidget(parent) {
         btn->setProperty("role", QStringLiteral("sidebarTool"));
         btn->setCheckable(true);
         btn->setCursor(Qt::PointingHandCursor);
-        btn->setStyleSheet(QStringLiteral("text-align: left; padding-left: 8px;"));
-        btn->setFixedHeight(28);
+        btn->setStyleSheet(QStringLiteral("text-align: left; padding-left: 9px;"));
+        btn->setFixedHeight(30);
         connect(btn, &QPushButton::clicked, this, [this, idx = s.tabIdx]() {
             emit drawerTabRequested(idx);
         });
@@ -170,42 +180,51 @@ DeviceSidebar::DeviceSidebar(QWidget* parent) : QWidget(parent) {
 
     root->addStretch(1);
 
-    auto* engTitle = new QLabel(QStringLiteral("抓树引擎"), this);
-    engTitle->setProperty("muted", true);
-    engTitle->setFont(secFont);
-    root->addWidget(engTitle);
+    // Compact bottom card
+    auto* footerCard = new QFrame(this);
+    footerCard->setProperty("card", true);
+    auto* fcl = new QVBoxLayout(footerCard);
+    fcl->setContentsMargins(8, 8, 8, 8);
+    fcl->setSpacing(6);
 
-    m_engineCombo = new QComboBox(this);
+    auto* engTitle = new QLabel(QStringLiteral("抓树引擎"), footerCard);
+    engTitle->setProperty("muted", true);
+    QFont ef = engTitle->font();
+    ef.setPixelSize(10);
+    ef.setWeight(QFont::DemiBold);
+    engTitle->setFont(ef);
+    fcl->addWidget(engTitle);
+
+    m_engineCombo = new QComboBox(footerCard);
     connect(m_engineCombo, &QComboBox::currentIndexChanged, this, [this](int idx) {
         if (idx >= 0) {
             emit engineChanged(m_engineCombo->itemData(idx).toString());
         }
     });
-    root->addWidget(m_engineCombo);
+    fcl->addWidget(m_engineCombo);
 
-    m_metricsLabel = new QLabel(QStringLiteral("—"), this);
+    m_metricsLabel = new QLabel(QStringLiteral("未选中设备"), footerCard);
     m_metricsLabel->setProperty("muted", true);
     m_metricsLabel->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
     QFont mf = m_metricsLabel->font();
-    mf.setPixelSize(11);
+    mf.setPixelSize(10);
     m_metricsLabel->setFont(mf);
-    root->addWidget(m_metricsLabel);
+    fcl->addWidget(m_metricsLabel);
 
     auto* footer = new QHBoxLayout();
     footer->setSpacing(6);
-    m_themeBtn = new QPushButton(QStringLiteral("主题"), this);
-    m_themeBtn->setProperty("role", QStringLiteral("sidebarTool"));
-    m_themeBtn->setFixedHeight(28);
+    m_themeBtn = new QPushButton(QStringLiteral("主题"), footerCard);
+    m_themeBtn->setFixedHeight(26);
     connect(m_themeBtn, &QPushButton::clicked, this, &DeviceSidebar::themeCycleRequested);
 
-    m_envBtn = new QPushButton(QStringLiteral("环境"), this);
-    m_envBtn->setProperty("role", QStringLiteral("sidebarTool"));
-    m_envBtn->setFixedHeight(28);
+    m_envBtn = new QPushButton(QStringLiteral("环境"), footerCard);
+    m_envBtn->setFixedHeight(26);
     connect(m_envBtn, &QPushButton::clicked, this, &DeviceSidebar::envCheckRequested);
 
     footer->addWidget(m_themeBtn, 1);
     footer->addWidget(m_envBtn, 1);
-    root->addLayout(footer);
+    fcl->addLayout(footer);
+    root->addWidget(footerCard);
 
     connect(&ThemeManager::instance(), &ThemeManager::themeChanged, this, [this]() {
         refreshThemeIcons();
@@ -233,7 +252,7 @@ void DeviceSidebar::setDevices(const QVector<DeviceInfo>& devices, const QString
     }
 
     const int visibleCount = qBound(1, static_cast<int>(devices.size()), 4);
-    m_cardsScroll->setFixedHeight(visibleCount * 54 + 4);
+    m_cardsScroll->setFixedHeight(devices.isEmpty() ? 64 : (visibleCount * 58 + 4));
 }
 
 void DeviceSidebar::setActiveDevice(const DeviceInfo& info) {
@@ -248,7 +267,7 @@ void DeviceSidebar::setActiveDevice(const DeviceInfo& info) {
     const QString sz = info.screenSize.isEmpty()
                            ? QStringLiteral("—")
                            : QStringLiteral("%1×%2").arg(info.screenSize.width()).arg(info.screenSize.height());
-    m_metricsLabel->setText(QStringLiteral("%1 · %2x (%3)")
+    m_metricsLabel->setText(QStringLiteral("%1 · %2x %3")
                                 .arg(sz)
                                 .arg(info.densityScale(), 0, 'f', 2)
                                 .arg(cap.densityUnit));
@@ -289,15 +308,15 @@ void DeviceSidebar::refreshThemeIcons() {
 
     const auto mode = ThemeManager::instance().mode();
     m_themeBtn->setIcon(IconFactory::make(ThemeManager::instance().isDark() ? IconId::Moon : IconId::Sun,
-                                          c.textPrimary, 14));
+                                          c.textPrimary, 13));
     m_themeBtn->setText(mode == ThemeMode::System ? QStringLiteral("跟随")
                                                   : (mode == ThemeMode::Dark ? QStringLiteral("深色")
                                                                              : QStringLiteral("浅色")));
 
     if (m_envHasWarning) {
-        m_envBtn->setIcon(IconFactory::make(IconId::Warning, c.warning, 14));
+        m_envBtn->setIcon(IconFactory::make(IconId::Warning, c.warning, 13));
     } else {
-        m_envBtn->setIcon(IconFactory::make(IconId::Settings, c.textSecondary, 14));
+        m_envBtn->setIcon(IconFactory::make(IconId::Settings, c.success, 13));
     }
 }
 

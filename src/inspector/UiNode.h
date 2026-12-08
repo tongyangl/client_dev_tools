@@ -140,14 +140,14 @@ struct UiNode {
 
     QString badgeText() const {
         switch (category()) {
-        case ViewCategory::Button:    return QStringLiteral("BTN");
-        case ViewCategory::Image:     return QStringLiteral("IMG");
-        case ViewCategory::Text:      return QStringLiteral("TXT");
-        case ViewCategory::List:      return QStringLiteral("LST");
-        case ViewCategory::Container: return QStringLiteral("LYT");
-        case ViewCategory::Other:     return QStringLiteral("VIEW");
+        case ViewCategory::Button:    return QStringLiteral("按钮");
+        case ViewCategory::Image:     return QStringLiteral("图片");
+        case ViewCategory::Text:      return QStringLiteral("文本");
+        case ViewCategory::List:      return QStringLiteral("列表");
+        case ViewCategory::Container: return QStringLiteral("容器");
+        case ViewCategory::Other:     return QStringLiteral("控件");
         }
-        return QStringLiteral("VIEW");
+        return QStringLiteral("控件");
     }
 
     QString displayTitle() const {

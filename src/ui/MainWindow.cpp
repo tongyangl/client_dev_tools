@@ -22,6 +22,8 @@
 #include <QDragEnterEvent>
 #include <QDropEvent>
 #include <QFileDialog>
+#include <QFrame>
+#include <QGridLayout>
 #include <QHBoxLayout>
 #include <QKeyEvent>
 #include <QLabel>
@@ -236,20 +238,26 @@ void MainWindow::setupUi() {
     root->setContentsMargins(0, 0, 0, 0);
     root->setSpacing(0);
 
-    // 48px #UnifiedHeader
+    // 44px #UnifiedHeader (3-column QGridLayout keeps center segment mathematically centered H & V)
     m_headerWidget = new QWidget(central);
     m_headerWidget->setObjectName(QStringLiteral("UnifiedHeader"));
-    m_headerWidget->setFixedHeight(48);
+    m_headerWidget->setFixedHeight(44);
     m_headerWidget->installEventFilter(this);
 
-    auto* hl = new QHBoxLayout(m_headerWidget);
-    hl->setContentsMargins(10, 0, 12, 0);
-    hl->setSpacing(8);
+    auto* hl = new QGridLayout(m_headerWidget);
+    hl->setContentsMargins(12, 0, 12, 0);
+    hl->setHorizontalSpacing(8);
+    hl->setVerticalSpacing(0);
+    hl->setColumnStretch(0, 1);
+    hl->setColumnStretch(1, 0);
+    hl->setColumnStretch(2, 1);
 
-    // 78px traffic-light safe area spacer
-    hl->addSpacing(78);
+    auto* leftCluster = new QWidget(m_headerWidget);
+    auto* lcl = new QHBoxLayout(leftCluster);
+    lcl->setContentsMargins(0, 0, 0, 0);
+    lcl->setSpacing(8);
 
-    m_toggleSidebarBtn = new QPushButton(m_headerWidget);
+    m_toggleSidebarBtn = new QPushButton(leftCluster);
     m_toggleSidebarBtn->setProperty("role", QStringLiteral("iconToggle"));
     m_toggleSidebarBtn->setCheckable(true);
     m_toggleSidebarBtn->setChecked(AppConfig::instance().showDeviceSidebar());
@@ -258,22 +266,24 @@ void MainWindow::setupUi() {
     connect(m_toggleSidebarBtn, &QPushButton::clicked, this, [this](bool checked) {
         setPaneVisible(0, checked);
     });
-    hl->addWidget(m_toggleSidebarBtn);
+    lcl->addWidget(m_toggleSidebarBtn);
 
-    m_grabTreeBtn = new BusyButton(QStringLiteral("抓取树"), m_headerWidget);
+    m_grabTreeBtn = new BusyButton(QStringLiteral("抓取树"), leftCluster);
     m_grabTreeBtn->setProperty("role", QStringLiteral("accentSoft"));
     m_grabTreeBtn->setFixedHeight(28);
     m_grabTreeBtn->setToolTip(QStringLiteral("抓取当前页面 View 层级树 (Cmd+R)"));
     connect(m_grabTreeBtn, &QPushButton::clicked, this, &MainWindow::triggerGrabViewTree);
-    hl->addWidget(m_grabTreeBtn);
+    lcl->addWidget(m_grabTreeBtn);
+    lcl->addStretch(1);
+    hl->addWidget(leftCluster, 0, 0, Qt::AlignVCenter | Qt::AlignLeft);
 
-    hl->addStretch(1);
-
-    // Segmented mode switch: [ 投屏 | 选控件 | 测距 ]
+    // Refined macOS Segmented Mode Switch: fixed 32px height = 3px pad + 26px buttons + 3px pad
     auto* modePill = new QWidget(m_headerWidget);
-    modePill->setStyleSheet(QStringLiteral("background: rgba(128,128,136,0.14); border-radius: 7px;"));
+    modePill->setObjectName(QStringLiteral("ModeSegmentHost"));
+    modePill->setFixedHeight(32);
+    modePill->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
     auto* ml = new QHBoxLayout(modePill);
-    ml->setContentsMargins(2, 2, 2, 2);
+    ml->setContentsMargins(3, 3, 3, 3);
     ml->setSpacing(2);
 
     m_modeInteractBtn = new QPushButton(QStringLiteral("投屏"), modePill);
@@ -282,7 +292,8 @@ void MainWindow::setupUi() {
     for (auto* b : {m_modeInteractBtn, m_modeInspectBtn, m_modeMeasureBtn}) {
         b->setProperty("role", QStringLiteral("segBtn"));
         b->setCheckable(true);
-        b->setFixedHeight(24);
+        b->setCursor(Qt::PointingHandCursor);
+        b->setFixedHeight(26);
     }
     m_modeInteractBtn->setChecked(true);
     connect(m_modeInteractBtn, &QPushButton::clicked, this, [this]() { setCanvasMode(0); });
@@ -291,30 +302,26 @@ void MainWindow::setupUi() {
     ml->addWidget(m_modeInteractBtn);
     ml->addWidget(m_modeInspectBtn);
     ml->addWidget(m_modeMeasureBtn);
-    hl->addWidget(modePill);
+    hl->addWidget(modePill, 0, 1, Qt::AlignCenter);
 
-    hl->addStretch(1);
-
-    // Activity Pill (model | pkg · page · FPS · MB)
-    m_activityPill = new QLabel(QStringLiteral("未连接设备"), m_headerWidget);
-    m_activityPill->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
-    m_activityPill->setMinimumWidth(200);
-    m_activityPill->setMaximumWidth(420);
-    m_activityPill->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
-    m_activityPill->setStyleSheet(QStringLiteral(
-        "background: rgba(128,128,136,0.12); border-radius: 11px; padding: 4px 10px; font-size: 11px;"));
-    hl->addWidget(m_activityPill);
+    // Compact self-sizing Activity Pill (right-aligned, never clipped!)
+    m_activityPill = new QLabel(QStringLiteral("○ 未连接设备"), m_headerWidget);
+    m_activityPill->setObjectName(QStringLiteral("ActivityPill"));
+    m_activityPill->setFixedHeight(26);
+    m_activityPill->setSizePolicy(QSizePolicy::Maximum, QSizePolicy::Fixed);
+    m_activityPill->setAlignment(Qt::AlignCenter);
+    hl->addWidget(m_activityPill, 0, 2, Qt::AlignVCenter | Qt::AlignRight);
 
     root->addWidget(m_headerWidget);
 
-    // Vertical splitter: main 4-pane stage + bottom QuickToolsDrawer
+    // Vertical splitter: main 4-pane stage + FULL-WIDTH bottom QuickToolsDrawer
     m_verticalSplitter = new QSplitter(Qt::Vertical, central);
-    m_verticalSplitter->setHandleWidth(5);
+    m_verticalSplitter->setHandleWidth(2);
     m_verticalSplitter->setChildrenCollapsible(false);
 
     // 4-pane ResettableSplitter
     m_mainSplitter = new ResettableSplitter(Qt::Horizontal, m_verticalSplitter);
-    m_mainSplitter->setHandleWidth(5);
+    m_mainSplitter->setHandleWidth(2);
     m_mainSplitter->setChildrenCollapsible(false);
 
     m_deviceSidebar = new DeviceSidebar(m_mainSplitter);
@@ -472,25 +479,33 @@ void MainWindow::setupUi() {
     crl->addWidget(m_edgeRightBtn);
     centerRoot->addWidget(canvasRow, 1);
 
-    // Bottom action bar
+    // Centered floating rounded icon pill dock below canvas
     m_bottomActionBar = new QWidget(m_centerStage);
     m_bottomActionBar->setObjectName(QStringLiteral("CanvasActionBar"));
-    m_bottomActionBar->setFixedHeight(36);
-    auto* abl = new QHBoxLayout(m_bottomActionBar);
-    abl->setContentsMargins(8, 0, 8, 0);
-    abl->setSpacing(6);
-    abl->addStretch(1);
+    m_bottomActionBar->setFixedHeight(44);
+    auto* ablOuter = new QHBoxLayout(m_bottomActionBar);
+    ablOuter->setContentsMargins(10, 4, 10, 4);
+    ablOuter->addStretch(1);
 
-    auto makeActionBtn = [&](const QString& label, const QString& tip, auto slot) {
-        auto* b = new QPushButton(label, m_bottomActionBar);
+    auto* dockPill = new QFrame(m_bottomActionBar);
+    dockPill->setProperty("card", true);
+    auto* abl = new QHBoxLayout(dockPill);
+    abl->setContentsMargins(8, 3, 8, 3);
+    abl->setSpacing(4);
+
+    auto makeActionBtn = [&](const QString& tip, auto slot) {
+        auto* b = new QPushButton(dockPill);
         b->setProperty("role", QStringLiteral("canvasIconBtn"));
+        b->setCursor(Qt::PointingHandCursor);
+        b->setFixedSize(30, 28);
         b->setToolTip(tip);
         connect(b, &QPushButton::clicked, this, slot);
         abl->addWidget(b);
+        m_dockActionBtns.push_back(b);
         return b;
     };
 
-    makeActionBtn(QStringLiteral("返回"), QStringLiteral("返回键"), [this]() {
+    makeActionBtn(QStringLiteral("返回键"), [this]() {
         if (m_activeDevice.platform == DevicePlatform::Android) {
             if (!m_scrcpySession->sendBackOrScreenOn(0)) m_adbManager->sendKeyEvent(m_activeDevice.serial, 4);
             else m_scrcpySession->sendBackOrScreenOn(1);
@@ -500,7 +515,7 @@ void MainWindow::setupUi() {
             m_iosMirror->sendSimulatorLeftEdgeBack();
         }
     });
-    makeActionBtn(QStringLiteral("主页"), QStringLiteral("Home 键"), [this]() {
+    makeActionBtn(QStringLiteral("主页 (Home)"), [this]() {
         if (m_activeDevice.platform == DevicePlatform::Android) {
             if (!m_scrcpySession->sendKeyEvent(0, 3)) m_adbManager->sendKeyEvent(m_activeDevice.serial, 3);
             else m_scrcpySession->sendKeyEvent(1, 3);
@@ -512,7 +527,7 @@ void MainWindow::setupUi() {
             m_iosTouch->sendHomeButton();
         }
     });
-    makeActionBtn(QStringLiteral("后台"), QStringLiteral("最近任务"), [this]() {
+    makeActionBtn(QStringLiteral("最近任务"), [this]() {
         if (m_activeDevice.platform == DevicePlatform::Android) {
             if (!m_scrcpySession->sendKeyEvent(0, 187)) m_adbManager->sendKeyEvent(m_activeDevice.serial, 187);
             else m_scrcpySession->sendKeyEvent(1, 187);
@@ -520,19 +535,21 @@ void MainWindow::setupUi() {
             m_hdcMirror->enqueuePressRecent();
         }
     });
-    makeActionBtn(QStringLiteral("截屏"), QStringLiteral("保存截屏到 Downloads"), [this]() { triggerScreenshot(); });
-    makeActionBtn(QStringLiteral("装包"), QStringLiteral("安装 APK/HAP/IPA (Cmd+I)"), [this]() { triggerInstallPackageDialog(); });
-    makeActionBtn(QStringLiteral("清数据"), QStringLiteral("清除当前前台应用数据"), [this]() { triggerClearAppData(); });
-    makeActionBtn(QStringLiteral("强杀"), QStringLiteral("强杀当前前台应用"), [this]() { triggerForceStopApp(); });
-    abl->addStretch(1);
+    makeActionBtn(QStringLiteral("保存截屏到 Downloads"), [this]() { triggerScreenshot(); });
+    makeActionBtn(QStringLiteral("安装应用 (Cmd+I)"), [this]() { triggerInstallPackageDialog(); });
+    makeActionBtn(QStringLiteral("清除当前前台应用数据"), [this]() { triggerClearAppData(); });
+    makeActionBtn(QStringLiteral("强杀当前前台应用"), [this]() { triggerForceStopApp(); });
+
+    ablOuter->addWidget(dockPill);
+    ablOuter->addStretch(1);
     centerRoot->addWidget(m_bottomActionBar);
 
-    // Bidirectional clipboard bar (Android)
+    // Compact bidirectional clipboard bar (Android)
     m_clipboardBar = new QWidget(m_centerStage);
     m_clipboardBar->setObjectName(QStringLiteral("ClipboardBar"));
-    m_clipboardBar->setFixedHeight(34);
+    m_clipboardBar->setFixedHeight(38);
     auto* cbl = new QHBoxLayout(m_clipboardBar);
-    cbl->setContentsMargins(8, 0, 8, 0);
+    cbl->setContentsMargins(14, 0, 14, 6);
     cbl->setSpacing(6);
 
     m_clipboardEdit = new QLineEdit(m_clipboardBar);
@@ -556,7 +573,7 @@ void MainWindow::setupUi() {
         }
     });
     m_clipAutoSyncBtn = new QPushButton(QStringLiteral("自动同步"), m_clipboardBar);
-    m_clipAutoSyncBtn->setProperty("role", QStringLiteral("chip"));
+    m_clipAutoSyncBtn->setProperty("role", QStringLiteral("miniSeg"));
     m_clipAutoSyncBtn->setCheckable(true);
     m_clipAutoSyncBtn->setChecked(m_androidClipboardSyncEnabled);
     connect(m_clipAutoSyncBtn, &QPushButton::toggled, this, [this](bool on) {
@@ -599,7 +616,7 @@ void MainWindow::setupUi() {
     m_verticalSplitter->addWidget(m_drawer);
     m_verticalSplitter->setStretchFactor(0, 1);
     m_verticalSplitter->setStretchFactor(1, 0);
-    m_verticalSplitter->setSizes({740, 28});
+    m_verticalSplitter->setSizes({740, QuickToolsDrawer::kCollapsedHeight});
 
     connect(m_drawer, &QuickToolsDrawer::drawerOpenChanged, this, [this](bool open, int tabIdx) {
         m_deviceSidebar->setActiveDrawerTab(tabIdx, open);
@@ -608,7 +625,8 @@ void MainWindow::setupUi() {
             const int drawerH = std::clamp(totalH / 3, 210, 320);
             m_verticalSplitter->setSizes({totalH - drawerH, drawerH});
         } else {
-            m_verticalSplitter->setSizes({totalH - 28, 28});
+            m_verticalSplitter->setSizes({totalH - QuickToolsDrawer::kCollapsedHeight,
+                                          QuickToolsDrawer::kCollapsedHeight});
         }
     });
 
@@ -788,9 +806,9 @@ void MainWindow::setupShortcuts() {
     addSc(QKeySequence(Qt::Key_2), [this]() { setCanvasMode(1); }, true);
     addSc(QKeySequence(Qt::Key_3), [this]() { setCanvasMode(2); }, true);
     addSc(QKeySequence(QStringLiteral("Ctrl+R")), [this]() { triggerGrabViewTree(); });
-    addSc(QKeySequence(QStringLiteral("Ctrl+1")), [this]() { setPaneVisible(0, !m_deviceSidebar->isVisible()); });
-    addSc(QKeySequence(QStringLiteral("Ctrl+2")), [this]() { setPaneVisible(1, !m_viewTreePanel->isVisible()); });
-    addSc(QKeySequence(QStringLiteral("Ctrl+3")), [this]() { setPaneVisible(3, !m_propertyPanel->isVisible()); });
+    addSc(QKeySequence(QStringLiteral("Ctrl+1")), [this]() { setPaneVisible(0, m_deviceSidebar->isHidden()); });
+    addSc(QKeySequence(QStringLiteral("Ctrl+2")), [this]() { setPaneVisible(1, m_viewTreePanel->isHidden()); });
+    addSc(QKeySequence(QStringLiteral("Ctrl+3")), [this]() { setPaneVisible(3, m_propertyPanel->isHidden()); });
     addSc(QKeySequence(QStringLiteral("Ctrl+I")), [this]() { triggerInstallPackageDialog(); });
     addSc(QKeySequence(QStringLiteral("Ctrl+L")), [this]() { m_drawer->openTab(0); });
     addSc(QKeySequence(QStringLiteral("Ctrl+Shift+S")), [this]() {
@@ -1484,9 +1502,10 @@ void MainWindow::setPaneVisible(int paneIdx, bool visible) {
 }
 
 void MainWindow::updateMinimalModeState() {
-    const bool sVis = m_deviceSidebar->isVisible();
-    const bool tVis = m_viewTreePanel->isVisible();
-    const bool pVis = m_propertyPanel->isVisible();
+    // Use !isHidden() instead of isVisible() so this evaluates accurately before MainWindow::show()
+    const bool sVis = !m_deviceSidebar->isHidden();
+    const bool tVis = !m_viewTreePanel->isHidden();
+    const bool pVis = !m_propertyPanel->isHidden();
     const bool minimal = (!sVis && !tVis && !pVis);
 
     m_edgeLeftBtn->setVisible(!sVis || !tVis);
@@ -1498,11 +1517,11 @@ void MainWindow::updateMinimalModeState() {
 
 void MainWindow::updateActivityPill() {
     if (m_activeDevice.serial.isEmpty()) {
-        m_activityPill->setText(QStringLiteral("未连接设备 · %1 MB").arg(m_currentMemoryMb, 0, 'f', 0));
+        m_activityPill->setText(QStringLiteral("○ 未连接设备 · %1 MB").arg(m_currentMemoryMb, 0, 'f', 0));
         return;
     }
     QStringList parts;
-    parts << m_activeDevice.displayName();
+    parts << (QStringLiteral("● ") + m_activeDevice.displayName());
     if (!m_activeDevice.currentPackage.isEmpty()) {
         QString appPart = m_activeDevice.currentPackage;
         if (!m_activeDevice.currentActivity.isEmpty()) {
@@ -1511,7 +1530,7 @@ void MainWindow::updateActivityPill() {
         parts << appPart;
     }
     parts << QStringLiteral("%1 FPS · %2 MB").arg(m_currentFps).arg(m_currentMemoryMb, 0, 'f', 0);
-    m_activityPill->setText(parts.join(QStringLiteral(" | ")));
+    m_activityPill->setText(parts.join(QStringLiteral("  |  ")));
 }
 
 void MainWindow::updateMemoryAndFpsStats() {
@@ -1525,6 +1544,9 @@ void MainWindow::refreshThemeIcons() {
     const auto& c = ThemeManager::instance().colors();
     m_toggleSidebarBtn->setIcon(IconFactory::makeToggle(IconId::SidebarLeft, c.textSecondary, c.accent, 15));
     m_grabTreeBtn->setIcon(IconFactory::make(IconId::Refresh, c.accent, 14));
+    m_modeInteractBtn->setIcon(IconFactory::makeToggle(IconId::Cursor, c.textSecondary, c.accent, 13));
+    m_modeInspectBtn->setIcon(IconFactory::makeToggle(IconId::Crosshair, c.textSecondary, c.accent, 13));
+    m_modeMeasureBtn->setIcon(IconFactory::makeToggle(IconId::Ruler, c.textSecondary, c.accent, 13));
     m_toggleTreeBtn->setIcon(IconFactory::makeToggle(IconId::TreePanel, c.textSecondary, c.accent, 15));
     m_togglePropBtn->setIcon(IconFactory::makeToggle(IconId::InspectorPanel, c.textSecondary, c.accent, 15));
     m_rulerToggleBtn->setIcon(IconFactory::makeToggle(IconId::Ruler, c.textSecondary, c.accent, 14));
@@ -1538,7 +1560,15 @@ void MainWindow::refreshThemeIcons() {
         IconId::Refresh, IconId::Trash, IconId::Stop, IconId::SidebarLeft,
     };
     for (int i = 0; i < m_actionBtns.size() && i < 8; ++i) {
-        m_actionBtns[i]->setIcon(IconFactory::make(miniIcons[i], c.textPrimary, 15));
+        m_actionBtns[i]->setIcon(IconFactory::make(miniIcons[i], i == 6 ? c.danger : c.textPrimary, 15));
+    }
+
+    const IconId dockIcons[7] = {
+        IconId::Back, IconId::Home, IconId::Recents, IconId::Camera,
+        IconId::Package, IconId::Trash, IconId::Stop,
+    };
+    for (int i = 0; i < m_dockActionBtns.size() && i < 7; ++i) {
+        m_dockActionBtns[i]->setIcon(IconFactory::make(dockIcons[i], i == 6 ? c.danger : c.textPrimary, 15));
     }
 }
 

@@ -42,14 +42,14 @@ void configureMacWindowChrome(QWidget* window, bool darkMode) {
         nsWin.movableByWindowBackground = NO;
 
         if (darkMode) {
-            nsWin.backgroundColor = [NSColor colorWithSRGBRed:0x1C / 255.0
-                                                        green:0x1C / 255.0
-                                                         blue:0x1F / 255.0
+            nsWin.backgroundColor = [NSColor colorWithSRGBRed:0x1E / 255.0
+                                                        green:0x1E / 255.0
+                                                         blue:0x22 / 255.0
                                                         alpha:1.0];
         } else {
-            nsWin.backgroundColor = [NSColor colorWithSRGBRed:0xF5 / 255.0
-                                                        green:0xF5 / 255.0
-                                                         blue:0xF7 / 255.0
+            nsWin.backgroundColor = [NSColor colorWithSRGBRed:0xF7 / 255.0
+                                                        green:0xF7 / 255.0
+                                                         blue:0xF9 / 255.0
                                                         alpha:1.0];
         }
     }
