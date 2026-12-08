@@ -6,10 +6,19 @@
 </p>
 
 <p align="center">
+  <strong>简体中文</strong> · <a href="README_EN.md">English</a>
+</p>
+
+<p align="center">
   <img alt="Platform" src="https://img.shields.io/badge/macOS-13.0%2B-000000?logo=apple&logoColor=white" />
   <img alt="Language" src="https://img.shields.io/badge/C%2B%2B20%20%2F%20ObjC%2B%2B-Qt%206-41CD52?logo=qt&logoColor=white" />
   <img alt="Targets" src="https://img.shields.io/badge/Targets-Android%20%7C%20HarmonyOS%20NEXT%20%7C%20iOS-007AFF" />
-  <img alt="Version" src="https://img.shields.io/badge/Version-0.1.1-blue" />
+  <a href="https://github.com/tongyangl/client_dev_tools/releases/latest"><img alt="Release" src="https://img.shields.io/github/v/release/tongyangl/client_dev_tools?label=Download%20DMG&color=blue" /></a>
+  <a href="LICENSE"><img alt="License" src="https://img.shields.io/badge/License-MIT-green" /></a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/tongyangl/client_dev_tools/releases/latest"><strong>⬇️ 下载最新 macOS (arm64) DMG 安装包</strong></a>
 </p>
 
 ![DroidLens 界面预览](docs/images/droidlens-preview.jpg)
@@ -18,8 +27,23 @@
 
 ---
 
+## 快速下载与安装
+
+1. 前往 [**GitHub Releases**](https://github.com/tongyangl/client_dev_tools/releases/latest) 下载最新的 `DroidLens-<version>-arm64.dmg`。
+2. 打开镜像并将 `DroidLens.app` 拖入 `/Applications` 目录。
+3. **首次打开提示**：由于目前使用开源 ad-hoc 签名，未经过 Apple 公证（Notarization），如果 macOS 提示“无法验证开发者”或“文件已损坏”，请在终端执行一次以下命令解除隔离属性后即可正常打开：
+
+```bash
+xattr -cr /Applications/DroidLens.app
+```
+
+> 首次启动时会自动运行环境自检向导，引导检查本机 `adb` / `hdc` / Xcode 工具链状态（内置 `scrcpy-server` 与 Qt/FFmpeg 运行时，无需额外安装 Qt 或 FFmpeg）。
+
+---
+
 ## 目录
 
+- [快速下载与安装](#快速下载与安装)
 - [项目简介与设计理念](#项目简介与设计理念)
 - [三端能力支持矩阵](#三端能力支持矩阵)
 - [核心功能详解](#核心功能详解)
@@ -33,6 +57,7 @@
 - [环境要求与依赖安装](#环境要求与依赖安装)
 - [构建、CLI 诊断与单元测试](#构建cli-诊断与单元测试)
 - [打包独立 DMG 与发布流程](#打包独立-dmg-与发布流程)
+- [开源协议](#开源协议)
 
 ---
 
@@ -277,3 +302,11 @@ open build/DroidLens.app
 ```
 
 常用参数：`--notes "<说明>"`、`--notes-file <路径>`、`--skip-build`、`--draft`、`--prerelease`、`--repo <owner/repo>`。
+
+---
+
+## 开源协议
+
+本项目基于 [MIT License](LICENSE) 开源。第三方运行依赖（如 Qt 6、FFmpeg、`scrcpy-server`）分别遵循其各自的开源许可协议。
+
+如果 **DroidLens** 帮到了你的日常开发或测试工作，欢迎点一个 **Star** 支持一下！也欢迎通过 Issues / Pull Requests 提出建议或参与贡献。
